@@ -96,6 +96,35 @@ class AuthTests {
     }
 
     @Test
+    void clientScopedKeyRejectedOnOtherApiVersions() {
+        IllegalArgumentException e = Assertions.assertThrows(IllegalArgumentException.class,
+                () -> VeryfiClientFactory.createClient("cid", "secret", "vrfk_abc", 7));
+        Assertions.assertTrue(e.getMessage().contains("only work with API v8"), e.getMessage());
+        Assertions.assertThrows(IllegalArgumentException.class,
+                () -> VeryfiClientFactory.createClient("cid", "secret", "vrfk_abc", 7, httpClient));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                () -> VeryfiClientFactory.createClient("cid", "secret", "user", "vrfk_abc", 7));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                () -> VeryfiClientFactory.createClient("cid", "secret", "user", "vrfk_abc", 9, httpClient));
+    }
+
+    @Test
+    void clientScopedKeyOnV8SendsV8Request() throws Exception {
+        Client client = VeryfiClientFactory.createClient("cid", "secret", "vrfk_abc", 8, httpClient);
+        HttpHeaders headers = send(client);
+        Assertions.assertEquals("Bearer vrfk_abc", headers.firstValue("Authorization").orElseThrow());
+        Assertions.assertTrue(lastUri().getPath().startsWith("/api/v8/"), lastUri().toString());
+    }
+
+    @Test
+    void legacyKeyStillWorksOnV7() throws Exception {
+        HttpHeaders headers = send(VeryfiClientFactory.createClient("cid", "secret", "user", "legacykey", 7, httpClient));
+        Assertions.assertEquals("apikey user:legacykey", headers.firstValue("Authorization").orElseThrow());
+        Assertions.assertTrue(lastUri().getPath().startsWith("/api/v7/"), lastUri().toString());
+        Assertions.assertNotNull(VeryfiClientFactory.createClient("cid", "secret", "user", "legacykey", 7));
+    }
+
+    @Test
     void isClientScopedKey() {
         Assertions.assertTrue(Credentials.isClientScopedKey("vrfk_abc"));
         Assertions.assertFalse(Credentials.isClientScopedKey("xvrfk_abc"));
@@ -110,6 +139,12 @@ class AuthTests {
         ArgumentCaptor<HttpRequest> request = ArgumentCaptor.forClass(HttpRequest.class);
         verify(httpClient).send(request.capture(), ArgumentMatchers.<HttpResponse.BodyHandler<String>>any());
         return request.getValue().headers();
+    }
+
+    private java.net.URI lastUri() throws IOException, InterruptedException {
+        ArgumentCaptor<HttpRequest> request = ArgumentCaptor.forClass(HttpRequest.class);
+        verify(httpClient).send(request.capture(), ArgumentMatchers.<HttpResponse.BodyHandler<String>>any());
+        return request.getValue().uri();
     }
 
     private static void assertClientIdAndSignature(HttpHeaders headers) {

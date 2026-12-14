@@ -72,6 +72,8 @@ Client client = VeryfiClientFactory.createClient(clientId, clientSecret, "vrfk_y
 Client client2 = VeryfiClientFactory.createClient(clientId, clientSecret, "vrfk_your_client_scoped_key", 8, HttpClient.newHttpClient());
 ```
 
+Client-scoped keys only work with API v8 (the default): `createClient` throws an `IllegalArgumentException` if you pair a `vrfk_` key with any other `apiVersion`.
+
 The `CLIENT-ID` header and the `X-Veryfi-Request-Signature` (signed with your client secret) are sent for both key types.
 Legacy keys keep working unchanged with `createClient(clientId, clientSecret, username, apiKey)`.
 
