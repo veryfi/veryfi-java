@@ -27,7 +27,7 @@ public final class Constants {
     /**
      * header for HttpRequest
      */
-    public static final String USER_AGENT_JAVA = "Java Veryfi-Java/2.2.0";
+    public static final String USER_AGENT_JAVA = "Java Veryfi-Java/2.3.0";
     /**
      * header for HttpRequest
      */
@@ -44,6 +44,10 @@ public final class Constants {
      * header for HttpRequest
      */
     public static final String AUTHORIZATION = "Authorization";
+    /**
+     * Prefix identifying client-scoped API keys, which authenticate as a Bearer token (no username).
+     */
+    public static final String BEARER_KEY_PREFIX = "vrfk_";
     /**
      * header for HttpRequest
      */

@@ -18,12 +18,12 @@ Install the package using Maven:
  <dependency>
      <groupId>com.veryfi</groupId>
      <artifactId>veryfi-java</artifactId>
-     <version>2.2.0</version>
+     <version>2.3.0</version>
  </dependency>
 ```
 Install the package using Gradle:
 ```bash
-implementation group: 'com.veryfi', name: 'veryfi-java', version: '2.2.0'
+implementation group: 'com.veryfi', name: 'veryfi-java', version: '2.3.0'
 ```
 
 ## Getting Started
@@ -53,6 +53,27 @@ public class Main {
     }
 }
 ``` 
+
+### Client-scoped keys (recommended)
+
+Veryfi supports two kinds of API key. The client picks the `Authorization` header from the key itself,
+so you only need to pass the key you were given:
+
+| Key type | Looks like | `Authorization` header | Username |
+|---|---|---|---|
+| Client-scoped (recommended) | starts with `vrfk_` | `Bearer <api_key>` | not needed |
+| Legacy | anything else | `apikey <username>:<api_key>` | required |
+
+Client-scoped keys belong to your API client rather than to a user, so use the overloads that leave out `username`:
+
+```java
+Client client = VeryfiClientFactory.createClient(clientId, clientSecret, "vrfk_your_client_scoped_key");
+// or with a custom API version / HttpClient:
+Client client2 = VeryfiClientFactory.createClient(clientId, clientSecret, "vrfk_your_client_scoped_key", 8, HttpClient.newHttpClient());
+```
+
+The `CLIENT-ID` header and the `X-Veryfi-Request-Signature` (signed with your client secret) are sent for both key types.
+Legacy keys keep working unchanged with `createClient(clientId, clientSecret, username, apiKey)`.
 
 ### Thinking Mode
 

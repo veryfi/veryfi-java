@@ -17,7 +17,8 @@ public class Credentials {
      *
      * @param clientId     the {@link String} provided by Veryfi.
      * @param clientSecret the {@link String} provided by Veryfi.
-     * @param username     the {@link String} provided by Veryfi.
+     * @param username     the {@link String} provided by Veryfi; may be {@code null} or empty for
+     *                     client-scoped ({@code vrfk_}) keys.
      * @param apiKey       the {@link String} provided by Veryfi.
      */
     public Credentials(String clientId, String clientSecret, String username, String apiKey) {
@@ -25,6 +26,28 @@ public class Credentials {
         this.clientSecret = clientSecret;
         this.username = username;
         this.apiKey = apiKey;
+    }
+
+    /**
+     * Creates credentials for a client-scoped (vrfk_) API key, which authenticates as a Bearer
+     * token and needs no username.
+     *
+     * @param clientId     the {@link String} provided by Veryfi.
+     * @param clientSecret the {@link String} provided by Veryfi.
+     * @param apiKey       the client-scoped {@link String} API key (starts with {@code vrfk_}).
+     */
+    public Credentials(String clientId, String clientSecret, String apiKey) {
+        this(clientId, clientSecret, null, apiKey);
+    }
+
+    /**
+     * Whether {@code apiKey} is a client-scoped key, which authenticates as a Bearer token.
+     *
+     * @param apiKey the {@link String} API key.
+     * @return {@code true} if the key starts with {@code vrfk_}.
+     */
+    public static boolean isClientScopedKey(String apiKey) {
+        return apiKey != null && apiKey.startsWith(Constants.BEARER_KEY_PREFIX);
     }
 
 }
