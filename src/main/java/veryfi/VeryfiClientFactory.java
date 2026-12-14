@@ -9,6 +9,11 @@ import java.net.http.HttpClient;
  */
 public final class VeryfiClientFactory {
 
+    /**
+     * The only API version that accepts client-scoped ({@code vrfk_}) keys.
+     */
+    public static final int CLIENT_SCOPED_KEY_API_VERSION = 8;
+
     private VeryfiClientFactory() {
         /* Private Constructor */
     }
@@ -34,8 +39,11 @@ public final class VeryfiClientFactory {
      * @param apiKey       the {@link String} provided by Veryfi.
      * @param apiVersion   the {link int} api version to use Veryfi.
      * @return             the new instance with custom api version.
+     * @throws IllegalArgumentException if {@code apiKey} is a client-scoped ({@code vrfk_}) key and
+     *                                  {@code apiVersion} is not {@value #CLIENT_SCOPED_KEY_API_VERSION}.
      */
     public static Client createClient(String clientId, String clientSecret, String username, String apiKey, int apiVersion) {
+        requireSupportedApiVersion(apiKey, apiVersion);
         return new ClientImpl(clientId, clientSecret, username, apiKey, apiVersion);
     }
 
@@ -48,8 +56,11 @@ public final class VeryfiClientFactory {
      * @param apiVersion   the {link int} api version to use Veryfi.
      * @param httpClient   {@link HttpClient} for the Veryfi API
      * @return             the new instance with custom api version.
+     * @throws IllegalArgumentException if {@code apiKey} is a client-scoped ({@code vrfk_}) key and
+     *                                  {@code apiVersion} is not {@value #CLIENT_SCOPED_KEY_API_VERSION}.
      */
     public static Client createClient(String clientId, String clientSecret, String username, String apiKey, int apiVersion, HttpClient httpClient) {
+        requireSupportedApiVersion(apiKey, apiVersion);
         return new ClientImpl(clientId, clientSecret, username, apiKey, apiVersion, httpClient);
     }
 
@@ -75,10 +86,12 @@ public final class VeryfiClientFactory {
      * @param apiKey       the client-scoped {@link String} API key (starts with {@code vrfk_}).
      * @param apiVersion   the {@code int} api version to use Veryfi.
      * @return             the new instance with custom api version.
-     * @throws IllegalArgumentException if {@code apiKey} is not a client-scoped ({@code vrfk_}) key.
+     * @throws IllegalArgumentException if {@code apiKey} is not a client-scoped ({@code vrfk_}) key,
+     *                                  or {@code apiVersion} is not {@value #CLIENT_SCOPED_KEY_API_VERSION}.
      */
     public static Client createClient(String clientId, String clientSecret, String apiKey, int apiVersion) {
         requireClientScopedKey(apiKey);
+        requireSupportedApiVersion(apiKey, apiVersion);
         return new ClientImpl(clientId, clientSecret, null, apiKey, apiVersion);
     }
 
@@ -91,11 +104,20 @@ public final class VeryfiClientFactory {
      * @param apiVersion   the {@code int} api version to use Veryfi.
      * @param httpClient   {@link HttpClient} for the Veryfi API
      * @return             the new instance with custom api version.
-     * @throws IllegalArgumentException if {@code apiKey} is not a client-scoped ({@code vrfk_}) key.
+     * @throws IllegalArgumentException if {@code apiKey} is not a client-scoped ({@code vrfk_}) key,
+     *                                  or {@code apiVersion} is not {@value #CLIENT_SCOPED_KEY_API_VERSION}.
      */
     public static Client createClient(String clientId, String clientSecret, String apiKey, int apiVersion, HttpClient httpClient) {
         requireClientScopedKey(apiKey);
+        requireSupportedApiVersion(apiKey, apiVersion);
         return new ClientImpl(clientId, clientSecret, null, apiKey, apiVersion, httpClient);
+    }
+
+    private static void requireSupportedApiVersion(String apiKey, int apiVersion) {
+        if (Credentials.isClientScopedKey(apiKey) && apiVersion != CLIENT_SCOPED_KEY_API_VERSION) {
+            throw new IllegalArgumentException("Client-scoped (" + Constants.BEARER_KEY_PREFIX + ") API keys only work with API v"
+                    + CLIENT_SCOPED_KEY_API_VERSION + "; got apiVersion " + apiVersion);
+        }
     }
 
     private static void requireClientScopedKey(String apiKey) {
