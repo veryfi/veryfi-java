@@ -59,10 +59,15 @@ abstract public class NetworkClient {
     }
 
     /**
-     * Returns a {@link String} ApiKey for the headers of the request.
-     * @return the ApiKey {@link String}
+     * Returns the {@code Authorization} header value. Client-scoped keys (prefixed with
+     * {@code vrfk_}) authenticate as a Bearer token and need no username; all other keys use the
+     * legacy {@code apikey <username>:<key>} format.
+     * @return the Authorization header value {@link String}
      */
-    private String getApiKey() {
+    private String getAuthorizationHeader() {
+        if (Credentials.isClientScopedKey(credentials.apiKey)) {
+            return "Bearer " + credentials.apiKey;
+        }
         return "apikey " + credentials.username + ":" + credentials.apiKey;
     }
 
@@ -198,7 +203,7 @@ abstract public class NetworkClient {
         jsonHeaders.put(ACCEPT, APPLICATION_JSON);
         jsonHeaders.put(CONTENT_TYPE, APPLICATION_JSON);
         jsonHeaders.put(CLIENT_ID, credentials.clientId);
-        jsonHeaders.put(AUTHORIZATION, getApiKey());
+        jsonHeaders.put(AUTHORIZATION, getAuthorizationHeader());
         jsonHeaders.put(X_VERYFI_REQUEST_TIMESTAMP, String.valueOf(timeStamp));
         jsonHeaders.put(X_VERYFI_REQUEST_SIGNATURE, generateSignature(timeStamp, requestArguments));
         for (String key : JSONObject.getNames(jsonHeaders)) {
