@@ -74,6 +74,9 @@ Client client2 = VeryfiClientFactory.createClient(clientId, clientSecret, "vrfk_
 
 Client-scoped keys only work with API v8 (the default): `createClient` throws an `IllegalArgumentException` if you pair a `vrfk_` key with any other `apiVersion`.
 
+A few account-admin routes don't accept client-scoped keys (client keys, TLS certificate, OCR counts, the global `/partner/tags` list).
+None of this SDK's methods call them, but if a request with a `vrfk_` key would hit one, or any non-v8 route, it throws an `IllegalArgumentException` before anything is sent. The list lives in `veryfi.BearerRoutes`.
+
 The `CLIENT-ID` header and the `X-Veryfi-Request-Signature` (signed with your client secret) are sent for both key types.
 Legacy keys keep working unchanged with `createClient(clientId, clientSecret, username, apiKey)`.
 

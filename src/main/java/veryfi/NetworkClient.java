@@ -123,8 +123,16 @@ abstract public class NetworkClient {
      * @param endpointName     Endpoint name such as 'documents', 'users', etc.
      * @param requestArguments JSON payload to send to Veryfi
      * @return request Object for the HttpClient {@link HttpRequest}
+     * @throws IllegalArgumentException if the API key is client-scoped ({@code vrfk_}) and the route
+     *                                  doesn't accept Bearer keys (see {@link BearerRoutes}).
      */
     private HttpRequest getHttpRequest(HttpMethod httpVerb, String endpointName, JSONObject requestArguments) {
+        if (Credentials.isClientScopedKey(credentials.apiKey)) {
+            String refusal = BearerRoutes.refusalReason(httpVerb, apiVersion, endpointName);
+            if (refusal != null) {
+                throw new IllegalArgumentException(refusal);
+            }
+        }
         HttpRequest request;
         String apiUrl = getUrl() + endpointName;
         List<String> headers = getHeaders(requestArguments);
