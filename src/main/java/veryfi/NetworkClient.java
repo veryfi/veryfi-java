@@ -38,8 +38,11 @@ abstract public class NetworkClient {
      *
      * @param credentials  the {@link Credentials} provided by Veryfi.
      * @param apiVersion   the {@link int} api version to use Veryfi.
+     * @throws IllegalArgumentException if the API key is client-scoped ({@code vrfk_}) and
+     *                                  {@code apiVersion} is not 8.
      */
     public NetworkClient(Credentials credentials, int apiVersion) {
+        requireSupportedApiVersion(credentials, apiVersion);
         this.credentials = credentials;
         this.apiVersion = apiVersion;
         this.httpClient = HttpClient.newHttpClient();
@@ -51,11 +54,26 @@ abstract public class NetworkClient {
      * @param credentials  the {@link Credentials} provided by Veryfi.
      * @param apiVersion   the {@link int} api version to use Veryfi.
      * @param httpClient   {@link HttpClient} for the Veryfi API
+     * @throws IllegalArgumentException if the API key is client-scoped ({@code vrfk_}) and
+     *                                  {@code apiVersion} is not 8.
      */
     public NetworkClient(Credentials credentials, int apiVersion, HttpClient httpClient) {
+        requireSupportedApiVersion(credentials, apiVersion);
         this.credentials = credentials;
         this.apiVersion = apiVersion;
         this.httpClient = httpClient;
+    }
+
+    /**
+     * Client-scoped ({@code vrfk_}) keys only work with API v8. Checked here as well as in
+     * {@link VeryfiClientFactory} so that building a client directly also fails before any request.
+     */
+    private static void requireSupportedApiVersion(Credentials credentials, int apiVersion) {
+        if (Credentials.isClientScopedKey(credentials.apiKey)
+                && apiVersion != VeryfiClientFactory.CLIENT_SCOPED_KEY_API_VERSION) {
+            throw new IllegalArgumentException("Client-scoped (" + BEARER_KEY_PREFIX + ") API keys only work with API v"
+                    + VeryfiClientFactory.CLIENT_SCOPED_KEY_API_VERSION + "; got apiVersion " + apiVersion);
+        }
     }
 
     /**
@@ -123,16 +141,8 @@ abstract public class NetworkClient {
      * @param endpointName     Endpoint name such as 'documents', 'users', etc.
      * @param requestArguments JSON payload to send to Veryfi
      * @return request Object for the HttpClient {@link HttpRequest}
-     * @throws IllegalArgumentException if the API key is client-scoped ({@code vrfk_}) and the route
-     *                                  doesn't accept Bearer keys (see {@link BearerRoutes}).
      */
     private HttpRequest getHttpRequest(HttpMethod httpVerb, String endpointName, JSONObject requestArguments) {
-        if (Credentials.isClientScopedKey(credentials.apiKey)) {
-            String refusal = BearerRoutes.refusalReason(httpVerb, apiVersion, endpointName);
-            if (refusal != null) {
-                throw new IllegalArgumentException(refusal);
-            }
-        }
         HttpRequest request;
         String apiUrl = getUrl() + endpointName;
         List<String> headers = getHeaders(requestArguments);

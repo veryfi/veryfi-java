@@ -4,10 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatchers;
 import veryfi.Client;
-import veryfi.BearerRoutes;
 import veryfi.Credentials;
-import veryfi.NetworkClient;
-import veryfi.enums.HttpMethod;
 import veryfi.services.ClientImpl;
 import veryfi.VeryfiClientFactory;
 
@@ -129,100 +126,20 @@ class AuthTests {
         Assertions.assertNotNull(VeryfiClientFactory.createClient("cid", "secret", "user", "legacykey", 7));
     }
 
-    /** Calls any route directly, to check routes the SDK itself doesn't wrap. */
-    static class RawClient extends NetworkClient {
-        RawClient(String apiKey, int apiVersion, HttpClient httpClient) {
-            super(new Credentials("cid", "secret", "user", apiKey), apiVersion, httpClient);
-        }
-
-        String call(HttpMethod method, String endpointName) {
-            return request(method, endpointName, new org.json.JSONObject());
-        }
-    }
-
     @Test
-    void refusedRoutesFailBeforeSending() throws Exception {
-        String[][] refused = {
-                {"GET", "/partner/ocr-counts/"},
-                {"GET", "/partner/tags/"},
-                {"DELETE", "/partner/tags/123/"},
-                {"GET", "/partner/client-keys/"},
-                {"POST", "/partner/client-keys/reset/"},
-                {"DELETE", "/partner/client-keys/9"},
-                {"GET", "/partner/settings/tls-certificate/"},
-                {"DELETE", "/partner/settings/tls-certificate/42/"},
-        };
-        RawClient client = new RawClient("vrfk_abc", 8, httpClient);
-        for (String[] route : refused) {
-            IllegalArgumentException e = Assertions.assertThrows(IllegalArgumentException.class,
-                    () -> client.call(HttpMethod.valueOf(route[0]), route[1]), route[1]);
-            Assertions.assertTrue(e.getMessage().contains("can't call " + route[0] + " /api/v8"), e.getMessage());
-        }
-        verify(httpClient, never()).send(any(HttpRequest.class), ArgumentMatchers.<HttpResponse.BodyHandler<String>>any());
-    }
-
-    @Test
-    void everyRefusedRouteIsRefused() {
-        for (String route : BearerRoutes.REFUSED) {
-            String[] parts = route.split(" ", 2);
-            int version = Integer.parseInt(parts[1].substring(1, parts[1].indexOf('/')));
-            String endpoint = parts[1].substring(parts[1].indexOf('/')).replaceAll("\\{[a-z_]+}", "abc123");
-            Assertions.assertNotNull(BearerRoutes.refusalReason(HttpMethod.valueOf(parts[0]), version, endpoint), route);
-        }
-    }
-
-    @Test
-    void routesOpenToBearerKeysAreAllowed() {
-        String[][] allowed = {
-                // Every route the SDK calls.
-                {"GET", "/partner/documents/"}, {"POST", "/partner/documents/"},
-                {"GET", "/partner/documents/1/"}, {"PUT", "/partner/documents/1/"}, {"DELETE", "/partner/documents/1/"},
-                {"POST", "/partner/documents/1/tags/"},
-                {"GET", "/partner/documents/1/line-items/"}, {"POST", "/partner/documents/1/line-items/"},
-                {"DELETE", "/partner/documents/1/line-items/"}, {"GET", "/partner/documents/1/line-items/2"},
-                {"PUT", "/partner/documents/1/line-items/2"}, {"DELETE", "/partner/documents/1/line-items/2"},
-                {"GET", "/partner/any-documents/"}, {"POST", "/partner/bank-statements/"},
-                {"GET", "/partner/business-cards/1/"}, {"DELETE", "/partner/checks/1/"},
-                {"GET", "/partner/w2s/"}, {"POST", "/partner/w9s/"}, {"GET", "/partner/w-8ben-e/1/"},
-                {"DELETE", "/partner/contracts/1/"}, {"POST", "/partner/classify/"},
-                {"POST", "/partner/documents-set/"}, {"GET", "/partner/documents-set/1/"},
-                // Opened up by PLAT-9702.
-                {"GET", "/partner/documents/1/tax-lines/"}, {"PUT", "/partner/documents/1/tax-lines/2"},
-                {"POST", "/partner/parse/mcp"}, {"GET", "/partner/blueprints/"},
-                {"GET", "/partner/documents/schema/"}, {"GET", "/partner/any-documents/schema"},
-                // Per-document tags are fine; only the global /partner/tags is refused.
-                {"GET", "/partner/documents/1/tags/"}, {"DELETE", "/partner/documents/1/tags/7"},
-        };
-        for (String[] route : allowed) {
-            Assertions.assertNull(BearerRoutes.refusalReason(HttpMethod.valueOf(route[0]), 8, route[1]), route[0] + " " + route[1]);
-        }
-    }
-
-    @Test
-    void versionRuleAllowsV1ApiKeysOnly() {
-        Assertions.assertNull(BearerRoutes.refusalReason(HttpMethod.GET, 1, "/partner/settings/api-keys/"));
-        Assertions.assertNull(BearerRoutes.refusalReason(HttpMethod.GET, 1, "/partner/settings/api-keys/verify"));
-        Assertions.assertNull(BearerRoutes.refusalReason(HttpMethod.POST, 1, "/partner/settings/api-keys/5/rotate/"));
-        Assertions.assertNotNull(BearerRoutes.refusalReason(HttpMethod.GET, 1, "/release-notifications/"));
-        Assertions.assertNotNull(BearerRoutes.refusalReason(HttpMethod.GET, 1, "/partner/documents/"));
-        Assertions.assertNotNull(BearerRoutes.refusalReason(HttpMethod.GET, 7, "/partner/documents/"));
-        Assertions.assertNotNull(BearerRoutes.refusalReason(HttpMethod.GET, 7, "/partner/tags/"));
-        Assertions.assertNotNull(BearerRoutes.refusalReason(HttpMethod.GET, 9, "/partner/documents/"));
-    }
-
-    @Test
-    void v7FailsBeforeSendingEvenWithoutTheFactory() throws Exception {
-        ClientImpl client = new ClientImpl("cid", "secret", null, "vrfk_abc", 7, httpClient);
-        IllegalArgumentException e = Assertions.assertThrows(IllegalArgumentException.class, () -> client.getDocument("1"));
+    void v7FailsEvenWithoutTheFactory() throws Exception {
+        IllegalArgumentException e = Assertions.assertThrows(IllegalArgumentException.class,
+                () -> new ClientImpl("cid", "secret", null, "vrfk_abc", 7, httpClient));
         Assertions.assertTrue(e.getMessage().contains("only work with API v8"), e.getMessage());
-        Assertions.assertThrows(IllegalArgumentException.class, () -> client.getDocumentAsync("1"));
+        Assertions.assertThrows(IllegalArgumentException.class,
+                () -> new ClientImpl("cid", "secret", null, "vrfk_abc", 7));
         verify(httpClient, never()).send(any(HttpRequest.class), ArgumentMatchers.<HttpResponse.BodyHandler<String>>any());
     }
 
     @Test
-    void legacyKeysAreNeverGuarded() throws Exception {
-        new RawClient("legacykey", 8, httpClient).call(HttpMethod.GET, "/partner/ocr-counts/");
-        verify(httpClient).send(any(HttpRequest.class), ArgumentMatchers.<HttpResponse.BodyHandler<String>>any());
+    void legacyKeyOnV7WorksWithoutTheFactory() throws Exception {
+        HttpHeaders headers = send(new ClientImpl("cid", "secret", "user", "legacykey", 7, httpClient));
+        Assertions.assertEquals("apikey user:legacykey", headers.firstValue("Authorization").orElseThrow());
     }
 
     @Test
